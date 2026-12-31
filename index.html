@@ -1983,7 +1983,8 @@
       startDateISO: '2024-08-17T00:00:00-03:00',
 
       audio: {
-        src: 'https://files.catbox.moe/desy7s.mp3'
+        src: 'https://files.catbox.moe/desy7s.mp3',
+        startAtSec: 15
       },
 
       lock: {
@@ -2401,6 +2402,32 @@
         if (SLIDES[currentSlideIdx]?.id === 'song') updateSongProgressUI();
       });
 
+      let startedFrom15 = false;
+      let initialSeekListenersAttached = false;
+
+      function seekToStartOnce() {
+        if (startedFrom15) return;
+        const targetSec = typeof CONFIG.audio.startAtSec === 'number' ? CONFIG.audio.startAtSec : 15;
+
+        function applyInitialSeek() {
+          if (startedFrom15) return;
+          try {
+            if (!Number.isFinite(bgAudio.duration) || bgAudio.duration > targetSec) {
+              bgAudio.currentTime = targetSec;
+            }
+            startedFrom15 = true;
+          } catch (_) {}
+        }
+
+        if (bgAudio.readyState >= 1) {
+          applyInitialSeek();
+        } else if (!initialSeekListenersAttached) {
+          initialSeekListenersAttached = true;
+          bgAudio.addEventListener('loadedmetadata', applyInitialSeek, { once: true });
+          bgAudio.addEventListener('canplay', applyInitialSeek, { once: true });
+        }
+      }
+
       function startAudioDirect() {
         bgAudio.muted = false;
         bgAudio.loop = true;
@@ -2415,6 +2442,7 @@
         }
 
         const p = bgAudio.play();
+        seekToStartOnce();
         if (p && typeof p.then === 'function') {
           p.then(() => {
             audioState.playing = true;
@@ -3228,6 +3256,7 @@
             btnStart.addEventListener('click', (e) => {
               bgAudio.muted = false;
               const p = bgAudio.play();
+              seekToStartOnce();
               if (p && typeof p.catch === 'function') p.catch(() => {});
               e.stopPropagation();
               handleStartExperience(true);
